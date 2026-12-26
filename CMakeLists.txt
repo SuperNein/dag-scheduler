@@ -15,7 +15,23 @@ target_compile_options(compiler_warnings INTERFACE -Wall -Wextra -Wpedantic -Wer
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-find_package(nlohmann_json REQUIRED)
+find_package(nlohmann_json QUIET)
+
+if(NOT nlohmann_json_FOUND)
+    include(FetchContent)
+
+    if(POLICY CMP0135)
+        cmake_policy(SET CMP0135 NEW)
+    endif()
+
+    FetchContent_Declare(
+        nlohmann_json
+        URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+        URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d
+    )
+
+    FetchContent_MakeAvailable(nlohmann_json)
+endif()
 
 add_executable(dag-scheduler
     src/main.cpp
