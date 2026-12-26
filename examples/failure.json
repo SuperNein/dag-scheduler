@@ -1,0 +1,22 @@
+{
+    "jobs": [
+        {
+            "id": 1,
+            "command": "sh",
+            "args": ["-c", "echo start 1; sleep 3; echo done 1"],
+            "dependencies": []
+        },
+        {
+            "id": 2,
+            "command": "sh",
+            "args": ["-c", "echo start 2; sleep 0.2; echo failed 2; exit 7"],
+            "dependencies": []
+        },
+        {
+            "id": 3,
+            "command": "sh",
+            "args": ["-c", "echo start 3; sleep 0.3; echo done 3"],
+            "dependencies": [1, 2]
+        }
+    ]
+}
