@@ -1,0 +1,336 @@
+% !TeX program = lualatex
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{%
+  \IfFileExists{/mnt/c/Windows/Fonts/times.ttf}
+  {\setmainfont{times.ttf}[Path=/mnt/c/Windows/Fonts/,BoldFont=timesbd.ttf,ItalicFont=timesi.ttf,BoldItalicFont=timesbi.ttf]}
+  {\setmainfont{Liberation Serif}}}
+\usepackage[russian]{babel}
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{setspace,indentfirst,graphicx,booktabs,titlesec,caption}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Планировщик задач на основе ориентированного ациклического графа},pdfauthor={Смаге К. П.}}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{2em}
+\titleformat{\section}{\bfseries\normalsize}{\hspace*{1.25cm}\thesection}{1em}{}
+\titleformat{\subsection}{\bfseries\normalsize}{\thesubsection}{1em}{}
+\titleformat{name=\section,numberless}{\centering\bfseries\normalsize}{}{0pt}{}
+\titlespacing{\section}{0pt}{0pt}{10pt}
+\titlespacing{\subsection}{1.25cm}{10pt}{5pt}
+
+% Одинаковые отточия для разделов и подразделов.
+\makeatletter
+\renewcommand*{\l@section}{\@dottedtocline{1}{0pt}{1.5em}}
+\makeatother
+\DeclareCaptionLabelSeparator{dashru}{ — }
+\captionsetup{hypcap=false,labelsep=dashru,font=small}
+\captionsetup[table]{justification=raggedright,singlelinecheck=false,position=top}
+
+\urlstyle{same}
+\newcommand{\parthead}[1]{\clearpage\phantomsection\section*{#1}\addcontentsline{toc}{section}{#1}}
+\newcommand{\appendixhead}[3]{%
+  \clearpage\phantomsection\label{app:#1}%
+  \addcontentsline{toc}{section}{Приложение #2. #3}%
+  \setcounter{table}{0}\setcounter{figure}{0}%
+  \renewcommand{\thetable}{#2.\arabic{table}}%
+  \renewcommand{\thefigure}{#2.\arabic{figure}}%
+  \renewcommand{\theHtable}{app.#1.\arabic{table}}%
+  \renewcommand{\theHfigure}{app.#1.\arabic{figure}}%
+  \begin{center}\textbf{ПРИЛОЖЕНИЕ #2}\\\textbf{#3}\end{center}}
+\usepackage{amsmath,enumitem,tabularx,listings}
+\setmonofont{Noto Sans Mono}[Scale=0.85]
+\lstset{basicstyle=\ttfamily\small\singlespacing,columns=fullflexible,keepspaces=true,
+  breaklines=true,showstringspaces=false,xleftmargin=1.25cm,aboveskip=5pt,belowskip=5pt}
+\setlist[itemize]{label=---,leftmargin=1.25cm}
+\begin{document}
+\begin{titlepage}
+\centering
+Министерство науки и высшего образования Российской Федерации\\[0.3cm]
+Федеральное государственное автономное образовательное учреждение\\
+высшего образования\\[0.3cm]
+\textbf{«Московский авиационный институт\\
+(национальный исследовательский университет)»}\\[0.5cm]
+Институт №~8\\
+Кафедра №~806
+\vfill
+\textbf{ОТЧЁТ ПО КУРСОВОЙ РАБОТЕ}\\[0.4cm]
+по дисциплине «Операционные системы и архитектура компьютера»\\[0.8cm]
+\textbf{Планировщик задач на основе ориентированного\\
+ациклического графа}
+\vfill
+\begin{tabular}{@{}l@{\hspace{0.6cm}}l@{\hspace{0.5cm}}c@{}}
+Преподаватель & Миронов Е. С. & \rule{2cm}{0.4pt}\\[0.5cm]
+Исполнитель & Смаге Константин Павлович & \rule{2cm}{0.4pt}\\
+& группа М8О-203БВ-25 & \small подпись
+\end{tabular}
+\vfill
+Москва\\2026
+\end{titlepage}
+\setcounter{page}{2}
+\parthead{РЕФЕРАТ}
+Отчёт содержит \pageref{last}~с., 2~таблицы, 5~источников, 2~приложения.
+
+\medskip
+\noindent ПЛАНИРОВЩИК, ГРАФ ЗАВИСИМОСТЕЙ, ПРОЦЕСС, СЕМАФОР, ПАРАЛЛЕЛИЗМ
+
+\medskip
+Объект исследования — выполнение набора зависимых задач в операционной системе Linux. Цель работы — реализовать планировщик и установить, как ограничение числа одновременно работающих процессов влияет на продолжительность выполнения графа.
+
+Программа читает конфигурацию в формате JSON, проверяет граф и запускает каждую задачу в отдельном процессе. Для ограничения доступа к общим ресурсам применены семафоры POSIX.
+
+Работа планировщика проверена на семи конфигурациях. Для графа из пяти задач выполнено 12 измерений. При увеличении лимита с одного до трёх процессов среднее время сократилось с 1,513 до 0,910~с. При лимите в четыре процесса среднее время составило 0,924~с. На этом графе одновременно готовы к запуску не более трёх задач.
+
+\clearpage
+\renewcommand{\contentsname}{СОДЕРЖАНИЕ}
+\begingroup\singlespacing\tableofcontents\endgroup
+
+\parthead{ВВЕДЕНИЕ}
+В последовательности вычислений одни операции требуют результатов предыдущих, а другие можно выполнять одновременно. Порядок запуска должен учитывать как зависимости между задачами, так и доступность общих ресурсов. Например, два процесса могут читать разные файлы, но одновременно записывать результат в общий файл должен только один из них.
+
+\textbf{Цель работы} --- разработать планировщик процессов для Linux и исследовать, как ограничение числа одновременно выполняемых задач влияет на время выполнения графа.
+
+\textbf{Задание} --- прочитать описание задач и их зависимостей из файла. До запуска необходимо проверить, что граф не содержит циклов, имеет одну компоненту связности, хотя бы одну начальную и одну конечную вершину. Каждую задачу требуется выполнять в отдельном процессе. Независимые задачи нужно запускать параллельно, пока не исчерпан заданный пользователем лимит. При ошибке любой задачи планировщик должен прекратить запуск новых процессов и завершить уже запущенные.
+
+\textbf{Вариант 35} --- JSON и семафоры. В конфигурации задаются имена семафоров и их степени. Степень семафора ограничивает число одновременно выполняемых задач, которые его используют.
+
+В проекте задача считается выполненной успешно, если процесс завершился с кодом ноль. Способ передачи данных задают сами команды. Например, одна программа записывает результат в файл, а следующая читает его после завершения первой.
+
+Для проверки решения использованы корректные графы и конфигурации с ошибками. Отдельно проверены остановка процессов при сбое и влияние ограничения параллелизма на время выполнения.
+
+\clearpage
+\section{Аналитическая часть}
+\subsection{Зависимости между задачами}
+При обработке двух файлов каждый из них можно разобрать независимо. Для объединения результатов нужны оба разбора. При последовательной обработке второй разбор начинается только после окончания первого. Если запустить все три процесса сразу, объединение может начаться до появления данных.
+
+Такую задачу удобно представить ориентированным ациклическим графом (DAG). Вершина соответствует процессу, а ребро $u \to v$ означает, что задача $v$ может начаться только после успешного завершения $u$.
+
+\subsection{Сравнение способов запуска}
+В командной оболочке для параллельного запуска можно использовать \texttt{\&} и \texttt{wait}. При изменении зависимостей приходится вручную менять порядок ожидания процессов и проверять их коды завершения.
+
+В GNU Make зависимости задаются между целями, а параметр \texttt{-j} ограничивает число параллельных заданий [1]. Одного общего ограничения недостаточно, если из четырёх процессов только два могут одновременно обращаться к диску. Поэтому в проекте помимо общего лимита предусмотрены отдельные ограничения для групп задач.
+
+\subsection{Требования к планировщику}
+Задача может начаться только при выполнении трёх условий. Все её предшественники должны успешно завершиться, число работающих процессов должно быть меньше общего лимита, а у выбранного семафора должно оставаться свободное место.
+
+Если готовая задача ждёт освобождения ресурса, планировщик должен проверить остальные задачи. Например, в конфигурации \path{complex.json} задачи 1 и 2 занимают один и тот же ресурс \texttt{disk}. После завершения задачи 1 можно одновременно запустить задачу 2 и две задачи с семафором \texttt{cpu}. Ожидание освобождения одного ресурса не должно останавливать работу с другим.
+
+\clearpage
+\section{Проектная часть}
+\subsection{Структура программы}
+Программа написана на C++20 для Linux. Описание задачи хранится в структуре \texttt{Job}. Поле \texttt{id} задаёт уникальный номер, \texttt{command} и \texttt{args} --- программу и её аргументы, \texttt{dependencies} --- номера предшественников, \texttt{semaphore} --- имя семафора.
+
+\begin{itemize}[noitemsep]
+    \item \texttt{Config} читает JSON с помощью библиотеки nlohmann/json [2], проверяет типы полей, степени и имена семафоров.
+    \item \texttt{Graph} хранит задачи и списки их непосредственных последователей.
+    \item \texttt{ProcessManager} запускает процессы и сопоставляет PID с номером задачи.
+    \item \texttt{Scheduler} ведёт очередь готовых задач, учитывает зависимости и управляет семафорами.
+\end{itemize}
+
+\subsection{Проверка графа}
+При чтении графа проверяются уникальность номеров задач, наличие предшественников и отсутствие повторов зависимостей. У начальной вершины нет входящих рёбер, у конечной — исходящих.
+
+Для обнаружения циклов применяется алгоритм Кана. В очередь попадают вершины без входящих рёбер. При извлечении вершины число входящих рёбер у каждого её последователя уменьшается на единицу. Если оно стало равным нулю, последователь добавляется в очередь. Если очередь пуста, а часть вершин не обработана, граф содержит цикл.
+
+Для проверки связности выполняется обход в ширину по входящим и исходящим рёбрам. Все вершины должны быть достижимы из одной произвольной вершины.
+
+\subsection{Порядок запуска}
+Сначала в очередь помещаются стартовые задачи. Успешное завершение процесса уменьшает счётчик невыполненных зависимостей каждого его последователя. При обнулении счётчика задача попадает в очередь.
+
+Для каждого имени из JSON планировщик создаёт семафор POSIX. Только родительский процесс занимает и освобождает его. Если \texttt{sem\_trywait} возвращает ошибку \texttt{EAGAIN}, задача переносится в конец очереди [3]. Так занятый диск не мешает запустить готовый расчёт. После завершения задачи вызов \texttt{sem\_post} освобождает место.
+
+\subsection{Управление процессами}
+Вызов \texttt{fork} создаёт дочерний процесс [5]. Он формирует свою группу через \texttt{setpgid} и запускает команду через \texttt{execvp}. Перед очередным запуском родитель проверяет статусы через \texttt{waitpid} с флагом \texttt{WNOHANG} [4]. Если запустить больше нечего, он ожидает \texttt{SIGCHLD} или \texttt{SIGINT} с помощью \texttt{sigwait}.
+
+При ненулевом коде выхода или завершении задачи сигналом планировщик прерывает выполнение графа. Он отправляет \texttt{SIGKILL} оставшимся группам процессов и получает статусы дочерних процессов через \texttt{waitpid}.
+
+\newpage
+\section{Практическая часть}
+\subsection{Сборка и запуск}
+Программа собрана в Linux (WSL) с помощью CMake 3.28.3 и g++ 13.3.0. Для проверки использовались сборки Debug и Release. Команды для сборки и запуска из корня проекта приведены ниже.
+\begin{lstlisting}
+cmake -S . -B build-Release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-Release -j4
+./build-Release/bin/dag-scheduler examples/semaphore.json 4
+\end{lstlisting}
+
+Первый аргумент программы задаёт путь к конфигурации, второй --- общий лимит одновременно выполняемых задач. Фрагменты кода приведены в приложении~А. В этом примере задачи 1--4 используют семафор \texttt{workers} степени 2. Задача 5 зависит от всех четырёх. Ниже приведён вывод одного запуска.
+\begin{lstlisting}
+start 1
+start 2
+done 1
+done 2
+start 3
+start 4
+done 3
+done 4
+start 5
+done 5
+\end{lstlisting}
+
+Несмотря на общий лимит 4, одновременно работали только две задачи. Порядок завершения задач внутри каждой пары может меняться.
+
+\textbf{Пример конфигурации}. Две независимые задачи используют один семафор степени 1, поэтому выполняются по очереди. После их завершения третья задача выводит \texttt{Done}.
+\begin{lstlisting}
+{
+    "semaphores": {"workers": 1},
+    "jobs": [
+        {"id": 1, "command": "sleep", "args": ["1"], "semaphore": "workers"},
+        {"id": 2, "command": "sleep", "args": ["1"], "semaphore": "workers"},
+        {"id": 3, "command": "echo", "args": ["Done"], "dependencies": [1, 2]}
+    ]
+}
+\end{lstlisting}
+
+\clearpage
+\subsection{Проверка программы}
+Результаты испытаний приведены в таблице~\ref{tab:test}. Каждая из семи конфигураций запускалась в Debug и Release с лимитом 4. Для проверки порядка запуска по сообщениям \texttt{start} и \texttt{done} отслеживались активные и завершённые задачи.
+
+\par\medskip\noindent\begin{minipage}{\linewidth}
+\small\singlespacing
+\captionof{table}{Проверка работы планировщика\label{tab:test}}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Конфигурация} & \textbf{Результат} \\
+\midrule
+\path{linear.json} & Три задачи выполнились по очереди. \\
+\path{parallel.json} & После задачи 1 одновременно работали задачи 2, 3 и 4. Задача 5 дождалась завершения всех трёх. \\
+\path{semaphore.json} & Число активных задач с семафором \texttt{workers} не превысило двух. \\
+\path{complex.json} & Из восьми задач одновременно работали до трёх. Ограничения \texttt{disk} (1) и \texttt{cpu} (2) соблюдены. \\
+\path{cycle.json} & До запуска процессов обнаружен цикл. \\
+\path{disconnected.json} & До запуска процессов обнаружены две компоненты связности. \\
+\path{failure.json} & Задача 2 вернула код 7. Планировщик остановил задачу 1 и не запустил задачу 3. Время работы составило 0,21 с. \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\medskip
+
+При прерывании с клавиатуры (\texttt{Ctrl+C}) планировщик остановил выполнявшуюся задачу и завершился с кодом 130. В отдельном тесте два процесса записали в файлы числа 7 и 8. Зависимая задача прочитала оба файла и вывела сумму 15.
+
+\newpage
+\subsection{Исследование времени выполнения}
+Для эксперимента использовался граф из \path{parallel.json}. Задача 1 предшествует задачам 2, 3 и 4. Задача 5 зависит от всех трёх. Каждая задача выполняет команду \texttt{sleep 0.3}. Семафоры в этом примере не используются.
+
+Для каждого лимита $p$ от 1 до 4 программа запускалась три раза в режиме Release. Для каждого запуска измерялось время от старта планировщика до его завершения. Результаты приведены в таблице~\ref{tab:time}.
+
+\par\medskip\noindent\begin{minipage}{\linewidth}
+\small\singlespacing
+\captionof{table}{Время выполнения графа при разных лимитах процессов, с\label{tab:time}}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}Xrrrrr@{}}
+\toprule
+\textbf{Лимит} & \textbf{Запуск 1} & \textbf{Запуск 2} & \textbf{Запуск 3} & \textbf{Среднее} & \textbf{Расчёт} \\
+\midrule
+1 & 1,517 & 1,512 & 1,511 & 1,513 & 1,500 \\
+2 & 1,210 & 1,210 & 1,210 & 1,210 & 1,200 \\
+3 & 0,909 & 0,911 & 0,911 & 0,910 & 0,900 \\
+4 & 0,914 & 0,931 & 0,926 & 0,924 & 0,900 \\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\medskip
+
+По условию эксперимента первая и последняя задачи вместе занимают 0,6 с. Для трёх промежуточных задач требуется $\lceil 3/p \rceil$ этапов по 0,3 с. Без учёта затрат на запуск процессов расчётное время равно
+\[
+    T(p) = 0{,}3 \left(2 + \left\lceil \frac{3}{p} \right\rceil\right) \text{ с}.
+\]
+При $p=2$ одна промежуточная задача ждёт освобождения места. При $p=3$ все три стартуют параллельно. Для четвёртого процесса готовой задачи уже нет. Разница между средними при $p=3$ и $p=4$ составила около 0,014 с. Трёх повторов недостаточно, чтобы считать её устойчивым замедлением.
+
+\subsection{Статический анализ}
+В GitLab МАИ выполнен статический анализ проекта с помощью Svace. Результаты загружены в Svacer. Из четырёх предупреждений два относятся к исходному коду планировщика и два --- к библиотеке nlohmann/json. См. приложение~Б.
+
+\parthead{ЗАКЛЮЧЕНИЕ}
+Разработан планировщик, который проверяет структуру графа до запуска процессов и учитывает зависимости между задачами. В семи тестовых конфигурациях результаты совпали с ожидаемыми как в Debug, так и в Release.
+
+Ограничения для отдельных ресурсов действуют независимо от общего лимита. Так, при четырёх свободных местах семафор степени два разрешил одновременную работу только двух задач. В тесте со сбоем планировщик завершил работающий процесс и не запустил зависимую задачу.
+
+В эксперименте увеличение лимита с 1 до 3 сократило среднее время выполнения на 39,85\,\%. Дальнейшего ускорения не наблюдалось. Для данного графа предел задаёт цепочка из трёх последовательных задач. Эксперимент с \texttt{sleep} показывает влияние зависимостей на время ожидания. Для оценки работы под вычислительной нагрузкой потребовались бы другие задачи.
+
+\parthead{СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ}
+\begin{enumerate}[noitemsep]
+    \item GNU Make Manual. Parallel Execution. URL: \url{https://www.gnu.org/software/make/manual/html_node/Parallel.html} (дата обращения: 25.12.2026).
+    \item Lohmann N. JSON for Modern C++. Документация библиотеки. URL: \url{https://json.nlohmann.me/} (дата обращения: 25.12.2026).
+    \item Linux man-pages. sem\_wait(3), sem\_trywait(3). URL: \url{https://man7.org/linux/man-pages/man3/sem_wait.3.html} (дата обращения: 25.12.2026).
+    \item Linux man-pages. wait(2), waitpid(2). URL: \url{https://man7.org/linux/man-pages/man2/waitpid.2.html} (дата обращения: 25.12.2026).
+    \item Tanenbaum A. S., Bos H. Modern Operating Systems. 5th ed. Pearson, 2023. Ch. 2. Processes and Threads.
+\end{enumerate}
+
+\appendixhead{a}{А}{Ключевые фрагменты реализации}
+\textbf{Выбор готовой задачи} (\path{scheduler.cpp}). За один вызов планировщик рассматривает каждую задачу из очереди не более одного раза. Если все семафоры заняты, управление возвращается в основной цикл.
+\begin{lstlisting}[language=C++]
+bool Scheduler::start_ready_job() {
+    std::size_t pending = ready_jobs_.size();
+
+    while (pending > 0) {
+        --pending;
+
+        int id = ready_jobs_.front();
+        ready_jobs_.pop_front();
+
+        const Job& job = graph_.get_job(id);
+        if (!try_acquire(job)) {
+            ready_jobs_.push_back(id);
+            continue;
+        }
+
+        processes_.start(job);
+        return true;
+    }
+
+    return false;
+}
+\end{lstlisting}
+
+\textbf{Завершение задачи} (\path{scheduler.cpp}). Выполненная задача освобождает семафор. Из её последователей в очередь попадают только те, у которых больше не осталось невыполненных зависимостей.
+\begin{lstlisting}[language=C++]
+void Scheduler::complete_job(int id) {
+    release(graph_.get_job(id));
+
+    for (int next : graph_.get_dependents(id)) {
+        if (--remaining_dependencies_.at(next) == 0) {
+            ready_jobs_.push_back(next);
+        }
+    }
+}
+\end{lstlisting}
+
+
+
+\appendixhead{b}{Б}{Отчёт статического анализа Svace}
+Проект \href{https://gitlab.mai.ru/svace_test/student-supernein/-/commit/59ef1039}{\texttt{svace\_test/student-supernein}}, ветка \texttt{main}, снимок \texttt{59ef1039}. Ниже приведены фрагменты журналов \path{svace-analyze.log} и \path{svacer-upload.log} для этого снимка.
+
+\begin{lstlisting}
+[DEAD_CODE]
+  UNREACHABLE_CODE.ENUM: 1
+[FUNC_RES]
+  UNCHECKED_FUNC_RES.STAT: 1
+[OTHER]
+  FORK_PROCESSES_MEET.EXCEPTION: 1
+  NO_CATCH: 1
+Total warnings: 4
+
+Number of analyzed source code lines: 212909
+Warning density (per million lines of code): 18.79
+
+Svace results ID (only svres): d0fa23c7285750928ba44d047c9a03e670ec9414
+\end{lstlisting}
+\begin{lstlisting}
+Snapshot  = 59ef1039 project = svace-test-student-supernein branch = main
+Upload SUCCESS
+\end{lstlisting}
+
+Пути и номера строк получены из файла \path{student-supernein.svres}. Число проанализированных строк включает код зависимостей.
+
+\subsection*{Предупреждения в программе}
+\textbf{\texttt{FORK\_PROCESSES\_MEET.EXCEPTION}} (\path{process_manager.cpp}, строки 67 и 76). При ошибке \texttt{execvp} дочерний процесс вызывает \texttt{perror} и завершает работу через \texttt{\_exit(127)}. При успехе он заменяется новой программой. В строке 76 исключение повторно выбрасывает родитель, если не удалось зарегистрировать PID. До этого он останавливает дочерний процесс и получает его статус. Пересечения ветвей не обнаружено.
+
+\medskip
+\textbf{\texttt{NO\_CATCH}} (\path{main.cpp}, строка 29). При создании \texttt{Scheduler} возможны исключения \texttt{std::invalid\_argument} и \texttt{std::runtime\_error}. Вызов находится в блоке \texttt{try}. Оба типа наследуются от \texttt{std::exception} и перехватываются обработчиком \texttt{catch (const std::exception\& error)}.
+
+\medskip
+Два остальных предупреждения относятся к сторонней библиотеке nlohmann/json 3.11.3 и не затрагивают исходный код планировщика.
+
+\label{last}
+\end{document}
+
+
